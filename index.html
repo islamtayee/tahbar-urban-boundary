@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>هل مكانك جوه الحيز العمراني؟ - طبهار</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
+#map{position:absolute;inset:0}
+.panel{position:absolute;z-index:1000;left:8px;right:8px;bottom:8px;background:rgba(255,255,255,.97);border-radius:18px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-height:70%;overflow:auto}
+.title{font-size:17px;font-weight:800;color:#1b1b1b;margin:0 0 2px}
+.sub{font-size:12.5px;color:#666;margin:0 0 10px}
+button{width:100%;border:0;border-radius:14px;padding:16px;font-size:19px;font-weight:800;background:#0b7a3b;color:#fff;margin-bottom:8px;font-family:inherit}
+button:active{opacity:.85}
+button.sec{background:#eee;color:#222;font-weight:600;font-size:14px;padding:11px}
+button.wa{background:#25d366;color:#fff;font-size:15px;padding:12px}
+#result{display:none;text-align:center;border-radius:14px;padding:12px;margin-bottom:10px}
+#result .big{font-size:24px;font-weight:900}
+#result .small{font-size:13px;margin-top:4px;line-height:1.7}
+.in{background:#d9f5e3;color:#0b7a3b}.out{background:#ffe0e0;color:#b3121b}.edge{background:#fff3c4;color:#8a6100}
+.hint{font-size:12.5px;color:#444;background:#f2f6ff;border-radius:10px;padding:8px 10px;margin-bottom:8px;line-height:1.6}
+.warn{font-size:11px;color:#8a6d00;background:#fff8dd;border-radius:10px;padding:9px;line-height:1.6;margin-top:6px}
+#adj{display:none;margin-top:8px}
+#adj .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:220px;margin:6px auto}
+#adj button{font-size:20px;padding:10px;margin:0}
+.credit{text-align:center;font-size:12.5px;font-weight:700;color:#0b7a3b;margin-top:10px;padding-top:8px;border-top:1px solid #e5e5e5}
+.leaflet-control-attribution{font-size:9px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <div class="title">هل مكانك جوه الحيز العمراني؟</div>
+  <div class="sub">قرية طبهار - مركز إبشواي - الفيوم</div>
+  <div id="result"><div class="big" id="rt"></div><div class="small" id="rs"></div></div>
+  <button id="loc">📍 حدّد مكاني</button>
+  <div class="hint" id="hint">أو اضغط على أي نقطة في الخريطة لتعرف هي جوه الحيز ولا بره.</div>
+  <button class="wa" id="share" style="display:none">إرسال النتيجة على واتساب</button>
+  <div class="warn">النتيجة استرشادية فقط، والحد الرسمي هو الموجود عند الوحدة المحلية. الرسم ده ليس حجة في ترخيص أو تقنين. لو كانت النتيجة "على الحد تقريبًا" ارجع للوحدة المحلية.</div>
+  <button class="sec" id="adjBtn" style="margin-top:8px">ضبط الحدود (للمسؤول)</button>
+  <div id="adj">
+    <div class="hint">لو الخط الأصفر مزاح عن الشوارع في صورة الأقمار، حرّكه بالأسهم (كل ضغطة 5 متر) ثم انسخ الإزاحة وابعتها.</div>
+    <div class="g"><span></span><button data-d="n">⬆</button><span></span><button data-d="w">⬅</button><button data-d="r" class="sec">⟲</button><button data-d="e">➡</button><span></span><button data-d="s">⬇</button><span></span></div>
+    <button class="sec" id="cpoff">نسخ الإزاحة</button>
+  </div>
+  <div class="credit">تم تنفيذه بواسطة م. إسلام طايع</div>
+</div>
+<script>
+/* حدود الحيز (مستخرجة من الخط الأصفر على Google Earth ومحوّلة لإحداثيات بمعايرة تقريبية ±50 م) */
+var RINGS = [[[29.316755,30.708476],[29.31685,30.708117],[29.317018,30.707901],[29.317039,30.707363],[29.317196,30.706861],[29.317165,30.706334],[29.317102,30.706215],[29.316955,30.706131],[29.31665,30.706119],[29.316346,30.705892],[29.314781,30.705951],[29.314623,30.705796],[29.314308,30.705796],[29.314256,30.705724],[29.31434,30.704839],[29.314602,30.704767],[29.31477,30.7046],[29.314812,30.704432],[29.314749,30.704121],[29.314844,30.703858],[29.315001,30.70381],[29.315442,30.703858],[29.315568,30.703786],[29.315631,30.703666],[29.315673,30.703307],[29.315831,30.703092],[29.315831,30.702925],[29.315726,30.702769],[29.315264,30.702542],[29.315138,30.702554],[29.314991,30.702685],[29.314707,30.702685],[29.314655,30.702626],[29.314676,30.702135],[29.314613,30.702015],[29.314403,30.701872],[29.31435,30.700867],[29.314151,30.700592],[29.31413,30.700149],[29.314193,30.70003],[29.314193,30.699862],[29.313846,30.699372],[29.313626,30.699168],[29.313499,30.698821],[29.313384,30.698678],[29.313342,30.698331],[29.313121,30.698139],[29.313058,30.697996],[29.312512,30.697804],[29.312134,30.697362],[29.311966,30.697362],[29.311767,30.697505],[29.311651,30.697745],[29.311704,30.698331],[29.311473,30.69851],[29.311399,30.698714],[29.311441,30.699096],[29.311525,30.699264],[29.311368,30.699647],[29.311431,30.699838],[29.311441,30.700544],[29.311378,30.700616],[29.310948,30.700664],[29.310706,30.700592],[29.31037,30.700771],[29.310275,30.700735],[29.310149,30.700472],[29.310023,30.7004],[29.309792,30.700484],[29.308973,30.700604],[29.308826,30.700783],[29.308837,30.701011],[29.308931,30.70131],[29.308858,30.701417],[29.308595,30.701405],[29.307702,30.701202],[29.307587,30.701106],[29.30723,30.700388],[29.307135,30.700317],[29.306946,30.700305],[29.306799,30.700065],[29.306579,30.699491],[29.306127,30.698642],[29.306106,30.698175],[29.306001,30.697984],[29.305875,30.697912],[29.305539,30.697948],[29.305287,30.6979],[29.305077,30.698056],[29.305014,30.698175],[29.305003,30.698391],[29.305066,30.69851],[29.305213,30.698618],[29.305497,30.699479],[29.305287,30.699731],[29.305266,30.699994],[29.306537,30.70235],[29.306526,30.702661],[29.306957,30.703427],[29.307072,30.704372],[29.30703,30.704456],[29.306778,30.704528],[29.306715,30.704647],[29.306715,30.704827],[29.306967,30.705592],[29.307135,30.705688],[29.307282,30.705664],[29.307366,30.70576],[29.307429,30.705939],[29.307429,30.706179],[29.307566,30.706538],[29.307482,30.706669],[29.307135,30.706801],[29.306946,30.706956],[29.306915,30.707196],[29.307009,30.707423],[29.306904,30.707686],[29.306358,30.707853],[29.306295,30.707973],[29.306274,30.708284],[29.306043,30.708392],[29.305896,30.708655],[29.305655,30.708739],[29.30555,30.708894],[29.30555,30.709062],[29.305665,30.709325],[29.30555,30.709648],[29.305676,30.710126],[29.305791,30.710234],[29.306054,30.710246],[29.306274,30.710103],[29.306358,30.710198],[29.306379,30.710473],[29.306589,30.710677],[29.30639,30.711299],[29.306285,30.711383],[29.306064,30.711407],[29.305938,30.711478],[29.305728,30.712029],[29.305728,30.712208],[29.305791,30.712328],[29.306222,30.712555],[29.30619,30.712926],[29.306264,30.713129],[29.30639,30.713201],[29.306831,30.713213],[29.307093,30.713428],[29.307303,30.713428],[29.30745,30.713249],[29.307608,30.712435],[29.307818,30.712459],[29.307975,30.712352],[29.308291,30.712304],[29.308669,30.712388],[29.308984,30.71222],[29.309351,30.712136],[29.309435,30.71222],[29.309498,30.712483],[29.309519,30.713117],[29.309624,30.713273],[29.309845,30.713297],[29.310601,30.712854],[29.310695,30.712591],[29.310716,30.711873],[29.3108,30.711562],[29.310727,30.711359],[29.310506,30.711155],[29.310496,30.710043],[29.310632,30.709935],[29.310716,30.709756],[29.310811,30.708918],[29.310937,30.708834],[29.311378,30.708858],[29.311693,30.709457],[29.311819,30.709528],[29.311987,30.709492],[29.312827,30.708392],[29.312943,30.707423],[29.313006,30.707172],[29.31309,30.707088],[29.313878,30.707315],[29.314487,30.707184],[29.314634,30.707375],[29.31476,30.707447],[29.315747,30.70753],[29.315883,30.707638],[29.315946,30.707794],[29.316146,30.707949],[29.316135,30.708296],[29.316209,30.708428],[29.316503,30.708571]],[[29.30536,30.695795],[29.305487,30.696919],[29.305613,30.697757],[29.306075,30.697924],[29.305024,30.698355],[29.305297,30.69979],[29.304709,30.700077],[29.304772,30.69979],[29.305297,30.699431],[29.305066,30.698881],[29.304856,30.698355],[29.30494,30.697685],[29.304352,30.697517],[29.3041,30.697111],[29.304562,30.697039],[29.305024,30.696728],[29.305192,30.695795]],[[29.311767,30.695723],[29.312229,30.69656],[29.312229,30.697517],[29.311767,30.697517],[29.311851,30.69656],[29.311347,30.696512],[29.311242,30.695795]],[[29.311368,30.699025],[29.311368,30.700604],[29.310275,30.700652],[29.310275,30.700269],[29.310548,30.700269],[29.310401,30.699312],[29.310821,30.699264],[29.310864,30.69979],[29.311158,30.69979],[29.311158,30.699025]],[[29.315169,30.701944],[29.315379,30.70247],[29.315946,30.702661],[29.316009,30.70326],[29.315946,30.703858],[29.315379,30.704097],[29.315064,30.704288],[29.314854,30.703858],[29.315064,30.703379],[29.314791,30.70314],[29.314707,30.702614],[29.314749,30.701944]],[[29.312502,30.709792],[29.312502,30.71039],[29.312019,30.710438],[29.311998,30.709887]],[[29.306537,30.705724],[29.307293,30.705915],[29.307461,30.706346],[29.307041,30.706442],[29.306453,30.706873],[29.305445,30.70692],[29.305403,30.706633],[29.305865,30.70649],[29.305907,30.70582]],[[29.306978,30.704265],[29.306978,30.704576],[29.305865,30.704576],[29.305865,30.704265]]];
+var map=L.map('map',{zoomControl:false}).setView([29.3115,30.705],15);
+L.control.zoom({position:'topleft'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'صور: Esri, Maxar'}).addTo(map);
+var off={dn:0,de:0};
+try{off=JSON.parse(localStorage.getItem('tahbar_off')||'{"dn":0,"de":0}')}catch(e){}
+var layers=[];
+function ring(r){var kx=111320*Math.cos(29.31*Math.PI/180),ky=110574;return r.map(function(p){return[p[0]+off.dn/ky,p[1]+off.de/kx]})}
+function draw(){layers.forEach(function(l){map.removeLayer(l)});layers=RINGS.map(function(r){return L.polygon(ring(r),{color:'#ffd400',weight:3,fillColor:'#ffd400',fillOpacity:.08,interactive:false}).addTo(map)})}
+draw();
+var all=L.featureGroup(layers);map.fitBounds(all.getBounds(),{padding:[10,10]});
+var marker=null,acc=null,last=null;
+function inPoly(lat,lng,r){var c=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var a=r[i],b=r[j];if((a[0]>lat)!==(b[0]>lat)&&lng<(b[1]-a[1])*(lat-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
+function dist(lat,lng,r){var kx=111320*Math.cos(lat*Math.PI/180),ky=110574,m=1e9;
+  for(var i=0,j=r.length-1;i<r.length;j=i++){var ax=(r[j][1]-lng)*kx,ay=(r[j][0]-lat)*ky,bx=(r[i][1]-lng)*kx,by=(r[i][0]-lat)*ky;
+    var dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0;m=Math.min(m,Math.hypot(ax+t*dx,ay+t*dy))}return m}
+function check(lat,lng,accuracy){
+  last={lat:lat,lng:lng};
+  if(marker)map.removeLayer(marker);if(acc){map.removeLayer(acc);acc=null}
+  marker=L.circleMarker([lat,lng],{radius:10,color:'#fff',weight:3,fillColor:'#1e6bff',fillOpacity:1}).addTo(map);
+  if(accuracy)acc=L.circle([lat,lng],{radius:accuracy,color:'#1e6bff',weight:1,fillOpacity:.1}).addTo(map);
+  var rs=RINGS.map(ring),ins=rs.some(function(r){return inPoly(lat,lng,r)});
+  var d=Math.min.apply(null,rs.map(function(r){return dist(lat,lng,r)}));
+  var tol=50,cls,t,s;
+  if(d<tol){cls='edge';t='على الحد تقريبًا';s='المكان قريب جدًا من الحد (حوالي '+Math.round(d)+' م) ولا يمكن الجزم. راجع الوحدة المحلية.'}
+  else if(ins){cls='in';t='✔ جوه الحيز العمراني';s='يبعد عن الحد حوالي '+Math.round(d)+' م'}
+  else{cls='out';t='✘ بره الحيز العمراني';s='يبعد عن الحد حوالي '+Math.round(d)+' م'}
+  if(accuracy&&accuracy>40)s+='<br>⚠ دقة الـ GPS ضعيفة (±'+Math.round(accuracy)+' م). اخرج لمكان مفتوح وجرب تاني.';
+  var r=document.getElementById('result');r.style.display='block';r.className=cls;
+  document.getElementById('rt').textContent=t;document.getElementById('rs').innerHTML=s;
+  document.getElementById('share').style.display='block';last.txt=t;
+}
+document.getElementById('loc').onclick=function(){
+  var b=this;if(!navigator.geolocation){alert('المتصفح لا يدعم تحديد المكان. اضغط على الخريطة.');return}
+  b.textContent='جاري تحديد مكانك...';
+  navigator.geolocation.getCurrentPosition(function(p){b.textContent='📍 حدّد مكاني';map.setView([p.coords.latitude,p.coords.longitude],17);check(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},
+   function(){b.textContent='📍 حدّد مكاني';alert('مقدرتش أعرف مكانك. تأكد من تشغيل الموقع (GPS) وإذن المتصفح، أو اضغط على الخريطة.')},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+map.on('click',function(e){check(e.latlng.lat,e.latlng.lng,0)});
+document.getElementById('share').onclick=function(){if(!last)return;
+  var u='https://www.google.com/maps?q='+last.lat.toFixed(6)+','+last.lng.toFixed(6);
+  location.href='https://wa.me/?text='+encodeURIComponent('طبهار - '+last.txt+' (نتيجة استرشادية)\n'+u)};
+document.getElementById('adjBtn').onclick=function(){var a=document.getElementById('adj');a.style.display=a.style.display==='block'?'none':'block'};
+document.querySelectorAll('#adj [data-d]').forEach(function(b){b.onclick=function(){var d=b.dataset.d;
+  if(d==='n')off.dn+=5;if(d==='s')off.dn-=5;if(d==='e')off.de+=5;if(d==='w')off.de-=5;if(d==='r'){off.dn=0;off.de=0}
+  try{localStorage.setItem('tahbar_off',JSON.stringify(off))}catch(e){}draw()}});
+document.getElementById('cpoff').onclick=function(){var t='إزاحة الحدود: شمال '+off.dn+' م، شرق '+off.de+' م';
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){alert('تم النسخ: '+t)});else prompt('انسخ:',t)};
+</script>
+</body>
+</html>
