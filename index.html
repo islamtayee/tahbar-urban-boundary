@@ -31,6 +31,9 @@ button.wa{background:#25d366;color:#fff;font-size:15px;padding:12px}
 #adj .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:220px;margin:6px auto}
 #adj button{font-size:20px;padding:10px;margin:0}
 .credit{text-align:center;font-size:12.5px;font-weight:700;color:#0b7a3b;margin-top:10px;padding-top:8px;border-top:1px solid #e5e5e5}
+.gerr{font-size:13px;line-height:1.7;border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.gerr.err{background:#ffe0e0;color:#7a0d14}.gerr.warn{background:#fff3c4;color:#6b4a00}.gerr.ok{background:#d9f5e3;color:#0b7a3b}
+.gerr a{color:inherit;font-weight:700}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 #tg{width:auto;margin:0;padding:6px 12px;font-size:18px;background:#eee;color:#222;border-radius:10px;flex:none}
 .panel.min>*:not(.hd):not(#result){display:none}
@@ -56,6 +59,7 @@ html,body{height:100dvh}
   <div class="sub">قرية طبهار - مركز إبشواي - الفيوم</div></div><button id="tg" aria-label="إخفاء أو إظهار اللوحة">▾</button></div>
   <div id="result"><div class="big" id="rt"></div><div class="small" id="rs"></div></div>
   <button id="loc">📍 حدّد مكاني</button>
+  <div class="gerr" id="gerr" style="display:none"></div>
   <div class="box">
     <div class="lbl">عندك إحداثيات أرضك؟ اكتبها أو الصقها هنا</div>
     <input type="text" id="cc" dir="ltr" placeholder="29.3125, 30.7050" autocomplete="off" inputmode="text">
@@ -113,11 +117,30 @@ function check(lat,lng,accuracy){
   document.getElementById('rt').textContent=t;document.getElementById('rs').innerHTML=s;
   document.getElementById('share').style.display='block';last.txt=t;
 }
+var UA=navigator.userAgent||'';
+var INAPP=/FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Messenger|MicroMessenger|Snapchat|TikTok|; wv\)/i.test(UA);
+function msg(t,kind){var e=document.getElementById('gerr');e.className='gerr '+(kind||'');e.innerHTML=t;e.style.display=t?'block':'none'}
+function copyLink(){var u=location.href;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){msg('تم نسخ الرابط. الصقه في Chrome أو Safari.','ok')},function(){msg('انسخ الرابط يدويًا من شريط العنوان.')})}else{msg('انسخ الرابط يدويًا من شريط العنوان.')}}
+if(INAPP){msg('⚠ إنت فاتح الصفحة من داخل تطبيق (فيسبوك أو واتساب...) والتطبيقات دي بتمنع تحديد الموقع. افتح الرابط من <b>Chrome</b> أو <b>Safari</b>. <a href="#" id="cl">نسخ الرابط</a>','warn');document.getElementById('cl').onclick=function(e){e.preventDefault();copyLink()}}
+function geoFail(err,b){
+  b.textContent='📍 حدّد مكاني';
+  var c=err&&err.code;
+  if(c===1)msg('مفيش إذن لتحديد الموقع. اسمح للمتصفح بالوصول للموقع: اضغط على أيقونة القفل 🔒 جنب الرابط ← <b>الأذونات / Location</b> ← <b>السماح</b>، وبعدها حدّث الصفحة. (آيفون: الإعدادات ← الخصوصية ← خدمات الموقع ← Safari ← أثناء استخدام التطبيق).','err');
+  else if(c===2)msg('الموبايل مش قادر يحدد الموقع. اتأكد إن <b>الموقع (GPS) شغال</b> من إعدادات الموبايل، وجرّب في مكان مفتوح. أو اكتب الإحداثيات يدويًا، أو اضغط على الخريطة.','err');
+  else if(c===3)msg('تحديد الموقع أخد وقت طويل. اخرج لمكان مفتوح وجرّب تاني، أو اضغط على الخريطة.','err');
+  else msg('مقدرتش أحدد مكانك. اضغط على الخريطة أو اكتب الإحداثيات.','err');
+}
 document.getElementById('loc').onclick=function(){
-  var b=this;if(!navigator.geolocation){alert('المتصفح لا يدعم تحديد المكان. اضغط على الخريطة.');return}
+  var b=this;msg('');
+  if(!navigator.geolocation){msg('المتصفح ده لا يدعم تحديد الموقع. افتح الرابط من Chrome أو Safari، أو اضغط على الخريطة.','err');return}
+  if(window.isSecureContext===false){msg('تحديد الموقع لا يعمل إلا على رابط يبدأ بـ https.','err');return}
   b.textContent='جاري تحديد مكانك...';
-  navigator.geolocation.getCurrentPosition(function(p){b.textContent='📍 حدّد مكاني';focusOn(p.coords.latitude,p.coords.longitude,17);check(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},
-   function(){b.textContent='📍 حدّد مكاني';alert('مقدرتش أعرف مكانك. تأكد من تشغيل الموقع (GPS) وإذن المتصفح، أو اضغط على الخريطة.')},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  var ok=function(p){b.textContent='📍 حدّد مكاني';msg('');focusOn(p.coords.latitude,p.coords.longitude,17);check(p.coords.latitude,p.coords.longitude,p.coords.accuracy)};
+  navigator.geolocation.getCurrentPosition(ok,function(err){
+    if(err&&err.code===1){geoFail(err,b);return}
+    /* محاولة تانية بدقة أقل (شبكة/واي فاي) لو الـ GPS اتأخر */
+    navigator.geolocation.getCurrentPosition(ok,function(e2){geoFail(e2,b)},{enableHighAccuracy:false,timeout:15000,maximumAge:60000});
+  },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
 };
 map.on('click',function(e){check(e.latlng.lat,e.latlng.lng,0)});
 function parseLL(t){
