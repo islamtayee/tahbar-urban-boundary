@@ -31,14 +31,29 @@ button.wa{background:#25d366;color:#fff;font-size:15px;padding:12px}
 #adj .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:220px;margin:6px auto}
 #adj button{font-size:20px;padding:10px;margin:0}
 .credit{text-align:center;font-size:12.5px;font-weight:700;color:#0b7a3b;margin-top:10px;padding-top:8px;border-top:1px solid #e5e5e5}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#tg{width:auto;margin:0;padding:6px 12px;font-size:18px;background:#eee;color:#222;border-radius:10px;flex:none}
+.panel.min>*:not(.hd):not(#result){display:none}
+.panel.min #result{margin-bottom:0}
+.panel{padding-bottom:calc(14px + env(safe-area-inset-bottom));bottom:max(8px,env(safe-area-inset-bottom))}
+html,body{height:100dvh}
+@media (min-width:760px){
+  .panel{left:auto;right:16px;top:16px;bottom:16px;width:400px;max-height:none;border-radius:16px}
+  #tg{display:none}
+  .panel.min>*{display:revert!important}
+}
+@media (max-height:480px) and (orientation:landscape){
+  .panel{left:auto;right:8px;top:8px;bottom:8px;width:min(380px,48vw);max-height:none}
+  button{padding:11px;font-size:16px}
+}
 .leaflet-control-attribution{font-size:9px}
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div class="panel">
-  <div class="title">هل مكانك جوه الحيز العمراني؟</div>
-  <div class="sub">قرية طبهار - مركز إبشواي - الفيوم</div>
+  <div class="hd"><div><div class="title">هل مكانك جوه الحيز العمراني؟</div>
+  <div class="sub">قرية طبهار - مركز إبشواي - الفيوم</div></div><button id="tg" aria-label="إخفاء أو إظهار اللوحة">▾</button></div>
   <div id="result"><div class="big" id="rt"></div><div class="small" id="rs"></div></div>
   <button id="loc">📍 حدّد مكاني</button>
   <div class="box">
@@ -72,6 +87,12 @@ function draw(){layers.forEach(function(l){map.removeLayer(l)});layers=RINGS.map
 draw();
 var all=L.featureGroup(layers);map.fitBounds(all.getBounds(),{padding:[10,10]});
 var marker=null,acc=null,last=null;
+function focusOn(lat,lng,z){
+  var pn=document.querySelector('.panel'),r=pn.getBoundingClientRect(),w=innerWidth,h=innerHeight;
+  var pt=map.project([lat,lng],z);
+  if(w>=760||(h<=480&&w>h)){pt.x+=r.width/2}else{pt.y+=r.height/2}
+  map.setView(map.unproject(pt,z),z,{animate:false});
+}
 function inPoly(lat,lng,r){var c=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var a=r[i],b=r[j];if((a[0]>lat)!==(b[0]>lat)&&lng<(b[1]-a[1])*(lat-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
 function dist(lat,lng,r){var kx=111320*Math.cos(lat*Math.PI/180),ky=110574,m=1e9;
   for(var i=0,j=r.length-1;i<r.length;j=i++){var ax=(r[j][1]-lng)*kx,ay=(r[j][0]-lat)*ky,bx=(r[i][1]-lng)*kx,by=(r[i][0]-lat)*ky;
@@ -95,7 +116,7 @@ function check(lat,lng,accuracy){
 document.getElementById('loc').onclick=function(){
   var b=this;if(!navigator.geolocation){alert('المتصفح لا يدعم تحديد المكان. اضغط على الخريطة.');return}
   b.textContent='جاري تحديد مكانك...';
-  navigator.geolocation.getCurrentPosition(function(p){b.textContent='📍 حدّد مكاني';map.setView([p.coords.latitude,p.coords.longitude],17);check(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},
+  navigator.geolocation.getCurrentPosition(function(p){b.textContent='📍 حدّد مكاني';focusOn(p.coords.latitude,p.coords.longitude,17);check(p.coords.latitude,p.coords.longitude,p.coords.accuracy)},
    function(){b.textContent='📍 حدّد مكاني';alert('مقدرتش أعرف مكانك. تأكد من تشغيل الموقع (GPS) وإذن المتصفح، أو اضغط على الخريطة.')},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 };
 map.on('click',function(e){check(e.latlng.lat,e.latlng.lng,0)});
@@ -111,11 +132,13 @@ function goCoords(){
   var p=parseLL(document.getElementById('cc').value);
   if(!p){document.getElementById('result').style.display='none';e.textContent='مش فاهم الإحداثيات. اكتبها كده: 29.3125, 30.7050 (خط العرض ثم خط الطول)، أو الصق رابط طويل من خرائط جوجل. الروابط المختصرة (maps.app.goo.gl) مش بتتقري، افتحها وانسخ الإحداثيات من الخريطة.';return}
   var far=Math.abs(p.lat-29.311)>0.1||Math.abs(p.lng-30.705)>0.1;
-  map.setView([p.lat,p.lng],18);check(p.lat,p.lng,0);
+  focusOn(p.lat,p.lng,18);check(p.lat,p.lng,0);
   if(far)e.textContent='تنبيه: الإحداثيات دي بعيدة عن قرية طبهار. اتأكد إنها صح.';
 }
 document.getElementById('chk').onclick=goCoords;
 document.getElementById('cc').addEventListener('keydown',function(ev){if(ev.key==='Enter')goCoords()});
+document.getElementById('tg').onclick=function(){var p=document.querySelector('.panel');p.classList.toggle('min');this.textContent=p.classList.contains('min')?'▴':'▾';setTimeout(function(){map.invalidateSize()},50)};
+addEventListener('resize',function(){map.invalidateSize()});
 document.getElementById('share').onclick=function(){if(!last)return;
   var u='https://www.google.com/maps?q='+last.lat.toFixed(6)+','+last.lng.toFixed(6);
   location.href='https://wa.me/?text='+encodeURIComponent('طبهار - '+last.txt+' (نتيجة استرشادية)\n'+u)};
